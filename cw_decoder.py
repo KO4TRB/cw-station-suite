@@ -1,3 +1,5 @@
+import subprocess
+import webbrowser
 from cloud_sync import load_cloud_cfg, save_cloud_cfg, fetch_pota_cw_spots, post_pota_spot, upload_qrz_adif, upload_lotw_adi
 #!/usr/bin/env python3
 import os, re, json, time, glob, queue, threading
@@ -215,6 +217,7 @@ class CWStationApp:
             e.pack(side=tk.LEFT, padx=2)
             if lbl == "HisCall:":
                 e.bind("<KeyRelease>", lambda ev, v=var: v.set(v.get().upper()))
+        tk.Button(log_bar, text="📤 POTA Upload", bg="#2e7d32", fg="white", font=("Sans", 9, "bold"), command=self.open_pota_upload).pack(side=tk.RIGHT, padx=3)
         tk.Button(log_bar, text="✔ Log ADIF QSO", bg="#0277bd", fg="white", font=("Sans", 9, "bold"), command=self.log_adif_qso).pack(side=tk.RIGHT, padx=4)
         tk.Checkbutton(log_bar, text="Auto-Log", variable=self.auto_log, bg="#1b2631", fg="#ffd54f", selectcolor="#121212", activebackground="#1b2631", font=("Sans", 9, "bold")).pack(side=tk.RIGHT, padx=4)
         tk.Label(self.root, textvariable=self.status_var, bg="#181a1f", fg="#90a4ae", font=("Sans", 9), anchor="w").pack(fill=tk.X, padx=12, pady=(0, 5))
@@ -798,6 +801,13 @@ class CWStationApp:
             except FileNotFoundError:
                 self.status_var.set("TQSL not installed (sudo apt install trustedqsl)")
         threading.Thread(target=_do_lotw, daemon=True).start()
+
+    def open_pota_upload(self):
+        log_dir = os.path.expanduser("~/cw-decoder/logs")
+        os.makedirs(log_dir, exist_ok=True)
+        subprocess.Popen(["xdg-open", log_dir])
+        webbrowser.open("https://pota.app")
+        self.status_var.set("Opened ~/cw-decoder/logs/ and POTA My Log Uploads")
 
 if __name__ == "__main__":
     root = tk.Tk()
