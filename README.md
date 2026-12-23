@@ -12,7 +12,7 @@ A lightweight, zero-Hamlib CW decoder, live passband waterfall, direct CAT contr
 
 ## Quick Install
 ```bash
-git clone https://github.com ~/cw-decoder
+git clone https://github.com/KO4TRB/cw-station-suite.git ~/cw-decoder
 cd ~/cw-decoder
 ./install.sh
 ```
