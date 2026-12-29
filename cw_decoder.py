@@ -1,6 +1,6 @@
 import subprocess
 import webbrowser
-from cloud_sync import load_cloud_cfg, save_cloud_cfg, fetch_pota_cw_spots, post_pota_spot, upload_qrz_adif, upload_lotw_adi
+from cloud_sync import load_cloud_cfg, save_cloud_cfg, fetch_pota_cw_spots, fetch_pota_spots, post_pota_spot, upload_qrz_adif, upload_lotw_adi
 #!/usr/bin/env python3
 import os, re, json, time, glob, queue, threading
 from datetime import datetime, timezone
@@ -135,8 +135,7 @@ class CWStationApp:
         self.start_btn.pack(side=tk.LEFT, padx=6)
         tk.Button(top, text="Save TXT Log", bg="#ef6c00", fg="white", font=("Sans", 9, "bold"), command=self.save_txt_log).pack(side=tk.LEFT, padx=3)
         tk.Button(top, text="Clear Screen", bg="#424242", fg="white", command=lambda: self.output_box.delete("1.0", tk.END)).pack(side=tk.LEFT, padx=3)
-        tk.Button(top, text="⚙ QRZ/LoTW", bg="#455a64", fg="white", font=("Sans", 8, "bold"), command=self.open_cloud_cfg).pack(side=tk.RIGHT, padx=2)
-        tk.Button(top, text="⬆ LoTW", bg="#1565c0", fg="white", font=("Sans", 8, "bold"), command=self.trigger_lotw).pack(side=tk.RIGHT, padx=2)
+        tk.Button(top, text="⚙ QRZ", bg="#455a64", fg="white", font=("Sans", 8, "bold"), command=self.open_cloud_cfg).pack(side=tk.RIGHT, padx=2)
         tk.Button(top, text="📡 Spot Me", bg="#6a1b9a", fg="white", font=("Sans", 8, "bold"), command=self.spot_myself).pack(side=tk.RIGHT, padx=2)
         tk.Button(top, text="🌲 POTA CW", bg="#2e7d32", fg="white", font=("Sans", 8, "bold"), command=self.open_pota_spots).pack(side=tk.RIGHT, padx=2)
 
@@ -254,7 +253,7 @@ class CWStationApp:
         win = tk.Toplevel(self.root)
         win.title("Edit CW Macros")
         win.geometry("620x320")
-        win.configure(bg="#181a1f")
+        win.configure(bg="#181a1f"); mf=tk.StringVar(value="ALL"); ttk.Combobox(win,textvariable=mf,values=["ALL","CW","SSB","FT8","FT4"],width=7,state="readonly").pack(pady=3)
         bank_name = self.bank_var.get()
         entries = []
         for idx, (lbl, tmpl) in enumerate(self.macros[bank_name]):
@@ -713,6 +712,22 @@ class CWStationApp:
             else:
                 self.ser.write(f"FA{hz:011d};".encode("ascii"))
         self.current_hz = hz
+    def set_rig_mode(self, mode, hz=0):
+        m = str(mode or "").upper()
+        if m == "SSB": m = "LSB" if int(hz) < 10000000 else "USB"
+        rig = self.rig_var.get()
+        with self.cat_lock:
+            if not getattr(self, "ser", None) or not self.ser.is_open: return
+            if rig == "IC-7300":
+                c = {"LSB":b"\x00","USB":b"\x01","CW":b"\x03","FM":b"\x05"}.get(m)
+                if c: self.ser.write(b"\xfe\xfe\x94\xe0\x06" + c + b"\x01\xfd")
+                elif m in ("FT8","FT4","DATA"): self.ser.write(b"\xfe\xfe\x94\xe0\x1a\x06\x01\x01\xfd")
+            elif rig == "FT-891":
+                y = {"LSB":"1","USB":"2","CW":"3","FM":"4","FT8":"C","FT4":"C"}.get(m)
+                if y: self.ser.write(f"MD0{y};".encode())
+            else:
+                k = {"LSB":"1","USB":"2","CW":"3","FM":"4","FT8":"6","FT4":"6"}.get(m)
+                if k: self.ser.write(f"MD{k};".encode())
 
     def spot_myself(self):
         park = self.my_park.get().strip().upper()
@@ -733,10 +748,10 @@ class CWStationApp:
         win = tk.Toplevel(self.root)
         win.title("Live POTA CW Activators (Click Row to Tune VFO)")
         win.geometry("680x360")
-        win.configure(bg="#181a1f")
-        cols = ("Callsign", "Freq (kHz)", "Park", "Location", "Comments")
+        win.configure(bg="#181a1f"); mf=tk.StringVar(value="ALL"); ttk.Combobox(win,textvariable=mf,values=["ALL","CW","SSB","FT8","FT4"],width=7,state="readonly").pack(pady=3)
+        cols = ("Callsign", "Freq (kHz)", "Mode", "Park", "Location", "Comments")
         tree = ttk.Treeview(win, columns=cols, show="headings", height=13)
-        for c, w in zip(cols, [110, 100, 100, 110, 230]):
+        for c, w in zip(cols, [105, 95, 55, 95, 95, 230]):
             tree.heading(c, text=c)
             tree.column(c, width=w)
         tree.pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
@@ -744,10 +759,11 @@ class CWStationApp:
         def load_list():
             for item in tree.get_children(): tree.delete(item)
             try:
-                spots = fetch_pota_cw_spots()
+                spots = fetch_pota_spots()
                 for s in sorted(spots, key=lambda x: float(x.get("frequency", 0))):
+                    if mf.get()!="ALL" and str(s.get("mode","")).upper()!=mf.get(): continue
                     tree.insert("", tk.END, values=(
-                        s.get("activator", ""), s.get("frequency", ""),
+                        s.get("activator", ""), s.get("frequency", ""), s.get("mode", ""),
                         s.get("reference", ""), s.get("locationDesc", ""),
                         s.get("comments", "")
                     ))
@@ -758,10 +774,10 @@ class CWStationApp:
             sel = tree.selection()
             if not sel: return
             vals = tree.item(sel[0], "values")
-            call, khz, park = vals[0], float(vals[1]), vals[2]
+            call, khz, md, park = vals[0], float(vals[1]), vals[2], vals[3]
             self.his_call.set(call)
             self.his_park.set(park)
-            self.set_rig_freq(int(round(khz * 1000)))
+            hz=int(round(khz*1000)); self.set_rig_freq(hz); self.set_rig_mode(md, hz)
             self.status_var.set(f"Tuned to {call} ({park}) @ {khz:.1f} kHz")
 
         tree.bind("<<TreeviewSelect>>", on_select)
@@ -771,13 +787,13 @@ class CWStationApp:
     def open_cloud_cfg(self):
         cfg = load_cloud_cfg()
         win = tk.Toplevel(self.root)
-        win.title("QRZ Logbook & LoTW Settings")
+        win.title("QRZ Logbook Settings")
         win.geometry("460x210")
-        win.configure(bg="#181a1f")
+        win.configure(bg="#181a1f"); mf=tk.StringVar(value="ALL"); ttk.Combobox(win,textvariable=mf,values=["ALL","CW","SSB","FT8","FT4"],width=7,state="readonly").pack(pady=3)
         k_var = tk.StringVar(value=cfg.get("qrz_api_key", ""))
         a_var = tk.BooleanVar(value=cfg.get("qrz_auto", True))
         l_var = tk.StringVar(value=cfg.get("lotw_station", ""))
-        for lbl, var in [("QRZ Logbook API Key:", k_var), ("LoTW Station Location:", l_var)]:
+        for lbl, var in [("QRZ Logbook API Key:", k_var), ]:
             r = tk.Frame(win, bg="#181a1f", pady=6, padx=12); r.pack(fill=tk.X)
             tk.Label(r, text=lbl, bg="#181a1f", fg="white", width=20, anchor="w").pack(side=tk.LEFT)
             tk.Entry(r, textvariable=var, bg="#121212", fg="#4dd0e1", insertbackground="white").pack(side=tk.LEFT, fill=tk.X, expand=True)

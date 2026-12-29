@@ -68,3 +68,9 @@ def upload_lotw_adi(adi_path, station_loc=""):
         cmd.extend(["-l", station_loc])
     res = subprocess.run(cmd, capture_output=True, text=True)
     return res.returncode == 0, (res.stdout + res.stderr).strip()
+
+def fetch_pota_spots():
+    url = "https://" + "api.pota.app/spot/activator"
+    req = urllib.request.Request(url, headers={"User-Agent": "KO4TRB-CW-Suite/1.0"})
+    with urllib.request.urlopen(req, timeout=6) as resp:
+        return json.loads(resp.read().decode("utf-8"))
