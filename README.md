@@ -8,7 +8,7 @@ A lightweight, zero-Hamlib CW decoder, live passband waterfall, direct CAT contr
 - **TX & RX Sidetone Decoding:** Automatically detects rig TX state via CAT, freezes the RX noise floor during transmit, and separates `[TX]` (gold) and `[RX]` (green) lines.
 - **Built-in CW Keyer & Editable Macro Banks:** `F1`–`F6` hotkeys (`Esc` to abort), freeform text keying, and customizable `POTA Activator`, `POTA Hunter`, and `General / Ragchew` macro banks.
 - **Auto-Catch & Auto-Log Engine:** Automatically captures incoming callsigns, `5NN`/`599` RST reports, and POTA park references (`US-xxxx`), logging standard `.adi` records upon `TU`/`73`/`EE`.
-- **All-Modes POTA Spots POTA Spots, QRZ & LoTW Integration QRZ Integration:** Filter live POTA spots by mode (CW, SSB, FT8, FT4) with automatic frequency and mode QSY, self-spotting, and QRZ Logbook auto-uploads.
+- **All-Modes POTA Spots & QRZ Integration:** Filter live POTA spots by mode (CW, SSB, FT8, FT4) with automatic frequency and mode QSY, self-spotting, and QRZ Logbook auto-uploads.
 
 ## Quick Install
 ```bash
