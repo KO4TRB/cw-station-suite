@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -e
-echo "Installing KO4TRB CW Station Suite dependencies..."
+echo "Installing All-Mode CW & SSB Station Suite dependencies..."
 sudo apt-get update
 sudo apt-get install -y python3-tk python3-numpy python3-pyaudio python3-serial
 
@@ -10,7 +10,7 @@ chmod +x ~/cw-decoder/cw_decoder.py
 
 cat << 'DESKTOP' > ~/Desktop/cw-station-suite.desktop
 [Desktop Entry]
-Name=CW Station Suite (KO4TRB)
+Name=CW & SSB Station Suite
 Comment=CW Decoder, Passband Waterfall, Keyer & POTA ADIF Logger
 Exec=python3 /home/ko4trb/cw-decoder/cw_decoder.py
 Icon=audio-card
@@ -21,4 +21,4 @@ DESKTOP
 
 chmod +x ~/Desktop/cw-station-suite.desktop
 cp ~/Desktop/cw-station-suite.desktop ~/.local/share/applications/
-echo "Done! Launch 'CW Station Suite (KO4TRB)' from your Desktop or Applications menu."
+echo "Done! Launch 'CW & SSB Station Suite' from your Desktop or Applications menu."

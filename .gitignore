@@ -3,3 +3,6 @@ __pycache__/
 logs/
 cloud_cfg.json
 macros.json
+
+voice_macros/
+*.bak

@@ -1,18 +1,15 @@
-# KO4TRB CW Station Suite (Raspberry Pi / Linux)
+# All-Mode CW & SSB Station Suite (Linux / Raspberry Pi)
 
-A lightweight, zero-Hamlib CW decoder, live passband waterfall, direct CAT controller, CW keyer, POTA spotter, and auto-catching ADIF & QRZ logger built in Python for Raspberry Pi 5.
+Lightweight, zero-Hamlib CW & SSB station console with direct serial CAT, real-time Goertzel CW decoder, waterfall, CW & SSB voice keyers, live POTA spots, and ADIF/QRZ logging.
 
-## Features
-- **Direct Serial CAT & Keying (No `rigctld` / Hamlib required):** Supports **Icom IC-7300** (binary CI-V), **Yaesu FT-891**, and **QRP Labs QMX Mini**.
-- **Real-Time Goertzel CW Decoder & Passband Spectrum:** Click anywhere on the 300–1100 Hz spectrum bar to tune the CW pitch filter, with adaptive auto-squelch and live RX WPM tracking.
-- **TX & RX Sidetone Decoding:** Automatically detects rig TX state via CAT, freezes the RX noise floor during transmit, and separates `[TX]` (gold) and `[RX]` (green) lines.
-- **Built-in CW Keyer & Editable Macro Banks:** `F1`–`F6` hotkeys (`Esc` to abort), freeform text keying, and customizable `POTA Activator`, `POTA Hunter`, and `General / Ragchew` macro banks.
-- **Auto-Catch & Auto-Log Engine:** Automatically captures incoming callsigns, `5NN`/`599` RST reports, and POTA park references (`US-xxxx`), logging standard `.adi` records upon `TU`/`73`/`EE`.
-- **All-Modes POTA Spots & QRZ Integration:** Filter live POTA spots by mode (CW, SSB, FT8, FT4) with automatic frequency and mode QSY, self-spotting, and QRZ Logbook auto-uploads.
+## Highlights
+- **Direct CAT (No Hamlib):** Supports **Icom IC-7300**, **Yaesu FT-891**, and **QRP Labs QMX Mini**.
+- **CW & SSB Operation:** Instant CW/LSB/USB mode switching, PTT control, Goertzel CW decoder, and F1–F6 CW macros.
+- **SSB Voice Keyer:** Triggers built-in radio voice memories (IC-7300 `T1–T4`, FT-891 `PB01–PB04`) or plays USB audio `.wav` clips.
+- **POTA & Logging:** Click-to-tune POTA spots, mode-aware self-spotting, local ADIF export, and QRZ Logbook uploads.
 
 ## Quick Install
 ```bash
 git clone https://github.com/KO4TRB/cw-station-suite.git ~/cw-decoder
-cd ~/cw-decoder
-./install.sh
+cd ~/cw-decoder && ./install.sh
 ```

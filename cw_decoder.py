@@ -1,4 +1,4 @@
-import subprocess
+import subprocess, ssb_voice
 import webbrowser
 from cloud_sync import load_cloud_cfg, save_cloud_cfg, fetch_pota_cw_spots, fetch_pota_spots, post_pota_spot, upload_qrz_adif, upload_lotw_adi
 #!/usr/bin/env python3
@@ -69,7 +69,7 @@ def freq_to_band(hz):
 class CWStationApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("KO4TRB - CW Decoder, Waterfall, Keyer & POTA Logger (Direct CAT)")
+        self.root.title("All-Mode CW & SSB Station Suite, Waterfall, Keyer & POTA Logger (Direct CAT)")
         self.root.geometry("980x700")
         self.root.configure(bg="#181a1f")
         self.pa = pyaudio.PyAudio()
@@ -88,7 +88,7 @@ class CWStationApp:
         self.last_logged_call = ""
         self.last_logged_time = 0.0
         self.keyer_wpm = tk.IntVar(value=18)
-        self.my_call = tk.StringVar(value="KO4TRB")
+        self.my_call = tk.StringVar(value=load_cloud_cfg().get("my_call", "N0CALL"))
         self.my_park = tk.StringVar(value="US-0000")
         self.his_call = tk.StringVar(value="")
         self.rst_sent = tk.StringVar(value="599")
@@ -137,12 +137,15 @@ class CWStationApp:
         tk.Button(top, text="Clear Screen", bg="#424242", fg="white", command=lambda: self.output_box.delete("1.0", tk.END)).pack(side=tk.LEFT, padx=3)
         tk.Button(top, text="⚙ QRZ", bg="#455a64", fg="white", font=("Sans", 8, "bold"), command=self.open_cloud_cfg).pack(side=tk.RIGHT, padx=2)
         tk.Button(top, text="📡 Spot Me", bg="#6a1b9a", fg="white", font=("Sans", 8, "bold"), command=self.spot_myself).pack(side=tk.RIGHT, padx=2)
-        tk.Button(top, text="🌲 POTA CW", bg="#2e7d32", fg="white", font=("Sans", 8, "bold"), command=self.open_pota_spots).pack(side=tk.RIGHT, padx=2)
+        tk.Button(top, text="🌲 POTA Spots", bg="#2e7d32", fg="white", font=("Sans", 8, "bold"), command=self.open_pota_spots).pack(side=tk.RIGHT, padx=2)
 
         cat_bar = tk.Frame(self.root, bg="#102027", pady=5, padx=10)
         cat_bar.pack(fill=tk.X, padx=10, pady=2)
         self.vfo_lbl = tk.Label(cat_bar, textvariable=self.vfo_var, bg="#102027", fg="#4dd0e1", font=("Monospace", 12, "bold"))
         self.vfo_lbl.pack(side=tk.LEFT)
+        for m in ("CW", "LSB", "USB"):
+            tk.Button(cat_bar, text=m, bg="#37474f", fg="#ffd54f", font=("Sans", 8, "bold"), command=lambda md=m: self.quick_mode(md)).pack(side=tk.LEFT, padx=2)
+        tk.Button(cat_bar, text="PTT", bg="#c62828", fg="white", font=("Sans", 8, "bold"), command=self.toggle_ptt).pack(side=tk.LEFT, padx=4)
         tk.Button(cat_bar, text="Connect CAT", bg="#00695c", fg="white", font=("Sans", 9, "bold"), command=self.connect_cat).pack(side=tk.RIGHT, padx=4)
         ttk.Combobox(cat_bar, textvariable=self.baud_var, values=["115200", "38400", "19200", "9600"], width=7, state="readonly").pack(side=tk.RIGHT, padx=3)
         tk.Label(cat_bar, text="Baud:", bg="#102027", fg="#b0bec5", font=("Sans", 9)).pack(side=tk.RIGHT)
@@ -175,6 +178,12 @@ class CWStationApp:
         self.cw_entry.bind("<Return>", lambda e: self.send_cw(self.cw_entry.get(), clear=True))
         tk.Button(send_row, text="Send CW", bg="#2e7d32", fg="white", font=("Sans", 9, "bold"), command=lambda: self.send_cw(self.cw_entry.get(), clear=True)).pack(side=tk.LEFT)
 
+        ssb_row = tk.Frame(key_frame, bg="#1f2833")
+        ssb_row.pack(fill=tk.X, pady=(4, 0))
+        tk.Label(ssb_row, text="SSB Voice:", bg="#1f2833", fg="#4dd0e1", font=("Sans", 9, "bold")).pack(side=tk.LEFT)
+        for i, lbl in enumerate(["1:CQ POTA", "2:MY CALL", "3:59 EXCH", "4:73 QRZ"], 1):
+            tk.Button(ssb_row, text=lbl, bg="#006064", fg="white", font=("Sans", 8, "bold"), command=lambda n=i: self.play_ssb(n)).pack(side=tk.LEFT, padx=2)
+            tk.Button(ssb_row, text="Rec", bg="#455a64", fg="#ffd54f", font=("Sans", 7), command=lambda n=i: self.rec_ssb(n)).pack(side=tk.LEFT, padx=(0,4))
         ctrl = tk.Frame(self.root, bg="#21252b", pady=4, padx=10)
         ctrl.pack(fill=tk.X, padx=10, pady=2)
         tk.Label(ctrl, text="Pitch (Hz):", bg="#21252b", fg="white").pack(side=tk.LEFT)
@@ -415,6 +424,9 @@ class CWStationApp:
         self.status_var.set(f"Keying ({rig}): {msg}")
 
     def stop_cw(self):
+        with self.cat_lock:
+            if getattr(self, "ser", None) and self.ser.is_open and self.rig_var.get() == "IC-7300":
+                self.ser.write(bytes([0xFE, 0xFE, 0x94, 0xE0, 0x28, 0x00, 0x00, 0xFD]))
         rig = self.rig_var.get()
         with self.cat_lock:
             if getattr(self, "ser", None) and self.ser.is_open:
@@ -463,7 +475,7 @@ class CWStationApp:
         adi_path = os.path.join(log_dir, f"{my_c.lower()}_cw_log.adi")
         write_hdr = not os.path.exists(adi_path)
         with open(adi_path, "a", encoding="utf-8") as f:
-            if write_hdr: f.write("ADIF Export from KO4TRB CW Station Suite\n<PROGRAMID:14>KO4TRB_CW_SUITE\n<EOH>\n")
+            if write_hdr: f.write("ADIF Export from All-Mode CW & SSB Station Suite\n<PROGRAMID:14>KO4TRB_CW_SUITE\n<EOH>\n")
             f.write(rec)
         self.output_box.insert(tk.END, f"\n--- [LOGGED QSO: {call} | {freq_mhz} MHz | {rst_s}/{rst_r} | {now.strftime('%H:%MZ')}] ---\n", "meta")
         self.output_box.see(tk.END)
@@ -673,6 +685,40 @@ class CWStationApp:
 
         self.root.after(30, self.update_gui)
 
+    def quick_mode(self, m):
+        self.current_mode = m
+        self.set_rig_mode(m, self.current_hz)
+        r = "599" if "CW" in m else "59"
+        self.rst_sent.set(r); self.rst_rcvd.set(r)
+        self.status_var.set(f"Mode set to {m}")
+    def toggle_ptt(self):
+        self.is_tx = not self.is_tx
+        with self.cat_lock:
+            if getattr(self, "ser", None) and self.ser.is_open and self.rig_var.get() == "IC-7300":
+                self.ser.write(bytes([0xFE, 0xFE, 0x94, 0xE0, 0x1C, 0x00, 1 if self.is_tx else 0, 0xFD]))
+        self.status_var.set("PTT ON (TX)" if self.is_tx else "PTT OFF (RX)")
+    def set_ptt_state(self, on):
+        self.is_tx = on
+        with self.cat_lock:
+            if getattr(self, "ser", None) and self.ser.is_open and self.rig_var.get() == "IC-7300":
+                self.ser.write(bytes([0xFE, 0xFE, 0x94, 0xE0, 0x1C, 0x00, 1 if on else 0, 0xFD]))
+    def play_ssb(self, slot):
+        rig = self.rig_var.get()
+        with self.cat_lock:
+            if getattr(self, "ser", None) and self.ser.is_open:
+                if rig == "IC-7300":
+                    self.ser.write(bytes([0xFE, 0xFE, 0x94, 0xE0, 0x28, 0x00, int(slot), 0xFD]))
+                    self.status_var.set(f"IC-7300 Voice Keyer T{slot} TX!")
+                    return
+                elif rig == "FT-891":
+                    self.ser.write(f"PB0{int(slot)};".encode())
+                    self.status_var.set(f"FT-891 Voice Memory {slot} TX!")
+                    return
+        threading.Thread(target=lambda: (ssb_voice.play_slot(self.pa, slot, self.set_ptt_state), self.status_var.set("SSB Voice Done")), daemon=True).start()
+    def rec_ssb(self, slot):
+        self.status_var.set(f"Recording SSB Slot {slot} (5 sec) - Speak now!")
+        threading.Thread(target=lambda: (ssb_voice.record_slot(self.pa, slot, 5), self.status_var.set(f"Saved SSB Voice Slot {slot}!")), daemon=True).start()
+
     def on_close(self):
         self.running = False
         if self.stream:
@@ -738,7 +784,7 @@ class CWStationApp:
         khz = self.current_hz / 1000.0
         def _do_spot():
             try:
-                ok = post_pota_spot(call, call, khz, park, f"CW {self.keyer_wpm.get()}WPM")
+                ok = post_pota_spot(call, call, khz, park, self.current_mode)
                 self.status_var.set(f"POTA Spot {'Posted' if ok else 'Failed'}: {call} @ {khz:.1f} kHz ({park})")
             except Exception as e:
                 self.status_var.set(f"POTA Spot Error: {e}")
