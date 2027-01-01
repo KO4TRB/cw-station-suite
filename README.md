@@ -1,6 +1,6 @@
 # All-Mode CW & SSB Station Suite (Linux / Raspberry Pi)
 
-Lightweight, zero-Hamlib CW & SSB station console with direct serial CAT, real-time Goertzel CW decoder, waterfall, CW & SSB voice keyers, live POTA spots, and ADIF/QRZ logging.
+Lightweight, zero-Hamlib CW & SSB station console with direct serial CAT, real-time Goertzel CW decoder, passband spectrum, CW & SSB voice keyers, live POTA spots, and ADIF/QRZ logging.
 
 ## Highlights
 - **Direct CAT (No Hamlib):** Supports **Icom IC-7300**, **Yaesu FT-891**, and **QRP Labs QMX Mini**.

@@ -69,7 +69,7 @@ def freq_to_band(hz):
 class CWStationApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("All-Mode CW & SSB Station Suite, Waterfall, Keyer & POTA Logger (Direct CAT)")
+        self.root.title("All-Mode CW & SSB Station Suite, Passband Spectrum, Keyer & POTA Logger (Direct CAT)")
         self.root.geometry("980x700")
         self.root.configure(bg="#181a1f")
         self.pa = pyaudio.PyAudio()
