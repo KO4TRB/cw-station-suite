@@ -10,6 +10,6 @@ Lightweight, zero-Hamlib CW & SSB station console with direct serial CAT, real-t
 
 ## Quick Install
 ```bash
-git clone https://github.com/KO4TRB/cw-ssb-station-suite.git ~/cw-decoder
+git clone https://github.com ~/cw-decoder
 cd ~/cw-decoder && ./install.sh
 ```
